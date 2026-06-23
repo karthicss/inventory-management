@@ -5,6 +5,46 @@
       <p>{{ t('orders.description') }}</p>
     </div>
 
+    <div v-if="restockingOrders.length > 0" class="card restocking-orders-card">
+      <div class="card-header">
+        <h3 class="card-title">Submitted Restocking Orders ({{ restockingOrders.length }})</h3>
+      </div>
+      <div class="table-container">
+        <table class="restocking-table">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Submitted Date</th>
+              <th>Est. Delivery</th>
+              <th>Items</th>
+              <th>Total Cost</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="rOrder in restockingOrders" :key="rOrder.id">
+              <td><strong>{{ rOrder.id.substring(0, 8) }}</strong></td>
+              <td>{{ formatDate(rOrder.submitted_at) }}</td>
+              <td class="delivery-date">{{ formatDate(rOrder.estimated_delivery) }}</td>
+              <td>
+                <details class="items-details">
+                  <summary class="items-summary">{{ rOrder.items.length }} item{{ rOrder.items.length !== 1 ? 's' : '' }}</summary>
+                  <div class="items-dropdown">
+                    <div v-for="item in rOrder.items" :key="item.sku" class="item-entry">
+                      <span class="item-name">{{ item.name }}</span>
+                      <span class="item-meta">Qty: {{ item.quantity }} @ ${{ item.unit_cost }} = ${{ item.subtotal.toLocaleString() }}</span>
+                    </div>
+                  </div>
+                </details>
+              </td>
+              <td><strong>${{ rOrder.total_cost.toLocaleString() }}</strong></td>
+              <td><span class="badge info">{{ rOrder.status }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else>
@@ -95,6 +135,7 @@ export default {
     const loading = ref(true)
     const error = ref(null)
     const orders = ref([])
+    const restockingOrders = ref([])
 
     // Use shared filters
     const {
@@ -153,13 +194,26 @@ export default {
       })
     }
 
-    onMounted(loadOrders)
+    const loadRestockingOrders = async () => {
+      try {
+        restockingOrders.value = await api.getRestockingOrders()
+      } catch (err) {
+        console.error('Failed to load restocking orders:', err)
+      }
+    }
+
+    onMounted(() => {
+      loadOrders()
+      loadRestockingOrders()
+    })
 
     return {
       t,
       loading,
       error,
       orders,
+      restockingOrders,
+      loadRestockingOrders,
       getOrdersByStatus,
       getOrderStatusClass,
       formatDate,
@@ -275,5 +329,20 @@ export default {
 .item-meta {
   font-size: 0.813rem;
   color: #64748b;
+}
+
+/* Restocking orders section */
+.restocking-orders-card {
+  margin-bottom: 1.25rem;
+}
+
+.restocking-table {
+  table-layout: auto;
+  width: 100%;
+}
+
+.delivery-date {
+  color: #059669;
+  font-weight: 500;
 }
 </style>
